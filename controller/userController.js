@@ -144,9 +144,9 @@ exports.forgotPassword = async (req, res)=>{
     try {
         const {email} = req.body
         const user = await userModel.findOne({email: email.toLowerCase()})
-        if(!user){
-            return res.status(404).json({
-                message: `An OTP has been sent to User with email: ${email}, please check your inbox`
+        if(!user ){
+            return res.status(200).json({
+                message: `If user exist, an OTP will been sent to User with email: ${email}, please check your inbox`
             })
         }
         const otp = otp_generator.generate(6, {upperCaseAlphabets: false, lowerCaseAlphabets: false, specialChars: false})
@@ -167,7 +167,7 @@ exports.forgotPassword = async (req, res)=>{
         await user.save()
 
         res.status(200).json({
-            message: 'Forgot Password is successful'
+            message: `If user exist, an OTP will been sent to User with email: ${email}, please check your inbox`
         })
     } catch (error) {
          res.status(500).json({
@@ -269,7 +269,6 @@ exports.onboardUser = async (req, res) => {
             message: `User Onboarded Successfully`,
             data: onboardedUser
         })
-        fs.unlinkSync()
     } catch (error) {
         res.status(500).json({
             message: error.message
@@ -342,13 +341,41 @@ exports.updateUser = async(req, res) => {
         const updatedUser = await userModel.findByIdAndUpdate(userId, data, {new: true}).select('-password');
 
         res.status(200).json({
-            message: `User Onboarded Successfully`,
-            data: updateedUser
+            message: `User Deleted Successfully`,
+            data: updatedUser
         })
-        fs.unlinkSync()
+
     } catch (error) {
        res.status(500).json({
             message: error.message
         }) 
+    }
+}
+
+exports.deleteUser = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const user = await userModel.findById(userId);
+
+        if (!user) {
+            return res.status(404).json({
+                message: 'User not found'
+            });
+        }
+
+        if (user.profilePicture && user.profilePicture.imageId) {
+            await cloudinary.uploader.destroy(user.profilePicture.imageId);
+        }
+
+        await userModel.findByIdAndDelete(userId);
+
+        return res.status(200).json({
+            message: 'User deleted successfully'
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
     }
 }

@@ -182,11 +182,58 @@ const onboardUserValidation = (req, res, next) => {
 next()
 }
 
+const updatedUserValidation = (req, res, next) => {
+    const updateUserSchema = Joi.object({
+        firstName: Joi.string().trim().pattern(new RegExp("^[A-Za-z]{3,}$")).required().messages({
+            "any.required": "First Name is Required",
+            "string.empty": "PLease input your FirstNAme",
+            "string.pattern.base": "First name must be Alphabets and must be 3 characters long",
+        }),
+         lastName: Joi.string().trim().pattern(new RegExp("^[A-Za-z]{3,}$")).required().messages({
+            "any.required": "Last Name is Required",
+            "string.empty": "PLease input your FirstNAme",
+            "string.pattern.base": "Last name must be Alphabets and must be 3 characters long",
+        }),
+        email: Joi.string().email().required().messages({
+            "string.email": "Please enter a valid email address",
+            "string.empty": "Please enter your email address",
+            "any.required": "The email field is required",
+        }),
+        phoneNo: Joi.string().trim().pattern(new RegExp("^(\\+234|0)[789][01]\\d{8}$")).required().messages({
+        "any.required": "Phone number is required",
+        "string.empty": "Please input your phone number",
+        "string.pattern.base": "Please enter a valid Nigerian phone number (e.g., 08012345678 or +2348012345678)"
+        }),
+
+        dateOfBirth: Joi.date().less("now").required().messages({
+        "any.required": "Date of birth is required",
+        "date.base": "Please enter a valid date of birth",
+        "date.less": "Date of birth cannot be in the future"
+        }),
+
+        gender: Joi.string().trim().lowercase().valid("male", "female", "other").required().messages({
+        "any.required": "Gender is required",
+        "string.empty": "Please select your gender",
+        "any.only": "Gender must be either male, female, or other"
+        })
+    })
+
+    const { error } = updateUserSchema.validate(req.body);
+    
+  if (error) {
+    return res.status(400).json({
+      message: error.details[0].message
+    })
+  }
+next()
+}
+
 module.exports = {
     signUpValidation,
     verifyEmailValidation,
     loginValidation,
     forgotPasswordValidation,
     resetPasswordValidation,
-    onboardUserValidation
+    onboardUserValidation,
+    updatedUserValidation
 }
