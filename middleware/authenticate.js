@@ -26,7 +26,12 @@ exports.authenticate = async (req, res, next) => {
         req.user = decodedToken
         next()
     } catch (error) {
-        console.error('ONBOARDING ERROR:', error)
+        
+        if (error instanceof jwt.TokenExpiredError || error instanceof jwt.JsonWebTokenError) {
+            return res.status(401).json({
+            message: 'Session Expired: Please Login'
+        })
+        }
         res.status(500).json({
             message: error.message
         })

@@ -1,6 +1,6 @@
 const router = require('express').Router();
 
-const { signUp, verifyEmail, login, forgotPassword, resetPassword, onboardUser, retrieveUserProfile, updateUser, deleteUser } = require('../controller/userController');
+const { signUp, verifyEmail, login, forgotPassword, resetPassword, onboardUser, retrieveUserProfile, updateUser, deleteUser, resendOtp, changePassword } = require('../controller/userController');
 
 const uploads = require('../middleware/malter');
 
@@ -14,6 +14,8 @@ router.post('/login', login)
 
 router.post('/forgotPassword', forgotPassword)
 
+router.post('/resendOtp', resendOtp)
+
 router.post('/resetPassword', resetPassword)
 
 router.patch('/onboardUser',authenticate, uploads.single('profilePicture'), onboardUser)
@@ -25,5 +27,8 @@ router.get('/userProfile',authenticate, retrieveUserProfile)
 router.patch('/updateUser',authenticate, updateUser)
 
 router.delete('/deleteUser', authenticate, deleteUser);
+
+router.post('/changePassword', authenticate, changePassword);
+
 
 module.exports = router

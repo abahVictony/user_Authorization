@@ -4,7 +4,8 @@ const otp_generator = require('otp-generator')
 const sendEmail = require('../utils/email')
 const jwt = require('jsonwebtoken')
 const cloudinary = require('../config/cloudinary')
-const fs = require('fs')
+const fs = require('fs');
+const { signUpTemplate } = require('../utils/emailTemplates');
 
 exports.signUp = async(req, res) => {
     try {
@@ -28,22 +29,25 @@ exports.signUp = async(req, res) => {
 
         const otp = otp_generator.generate(6, {lowerCaseAlphabets: false, upperCaseAlphabets: false, specialChars: false})
 
+        const otpExpiresAt = new Date(Date.now() + 2 * 60 * 1000)
+
         const data = {
             firstName,
             lastName,
             email: email.toLowerCase(),
             password: hashedPAssword,
-            otp
+            otp,
+            otpExpiresAt
         }
 
         const newUser = await userModel.create(data)
-        const fullName = newUser.firstName + ' ' + newUser.last
+        const fullName = newUser.firstName + ' ' + newUser.lastName
 
         const emailContent = {
             name: fullName,
             email: newUser.email,
             subject: "Welcome To The Curve Africa",
-            htmlContent: `<html><head></head><body><p>Hello, ${newUser.firstName} ${newUser.lastName}</p>We are thrilled to have you onboard, Please use the OTP below to verify your account. <br> <h1>${otp}</h1></p></body></html>`,
+            htmlContent: signUpTemplate(fullName, otp, otpExpiresAt.toLocaleString())
 
         }
         await sendEmail(emailContent)
@@ -69,14 +73,19 @@ exports.verifyEmail = async(req, res) => {
                 message: `User with email${email} does not exist`
             })
         };
-    console.log({ dbOtp: user.otp, dbType: typeof user.otp, bodyOtp: otp, bodyType: typeof otp });
+    // console.log({ dbOtp: user.otp, dbType: typeof user.otp, bodyOtp: otp, bodyType: typeof otp });
 
-        if(user.otp !== otp){
+        if(user.otp !== otp || user.otpExpiresAt < new Date()){
             return res.status(400).json({
-                message: 'Invalid OTP'
+                message: 'Invalid or Expired OTP'
             })
         }
+         if (user.isVerified = true) {
+            return res.status(400).json({
+                message: 'User Already Verified, please proceed to Login'
+            })
 
+         }
         user.isVerified = true;
         user.status = "Active";
         user.otp = null
@@ -162,6 +171,41 @@ exports.forgotPassword = async (req, res)=>{
         }
 
         user.otp = otp;
+
+        await sendEmail(emailContent)
+        await user.save()
+
+        res.status(200).json({
+            message: `If user exist, an OTP will been sent to User with email: ${email}, please check your inbox`
+        })
+    } catch (error) {
+         res.status(500).json({
+            message: error.message
+        })  
+    }
+}
+
+exports.resendOtp = async (req, res)=>{
+    try {
+        const {email} = req.body
+        const user = await userModel.findOne({email: email.toLowerCase()})
+        if(!user ){
+            return res.status(200).json({
+                message: `If user exist, an OTP will been sent to User with email: ${email}, please check your inbox`
+            })
+        }
+        const otp = otp_generator.generate(6, {upperCaseAlphabets: false, lowerCaseAlphabets: false, specialChars: false})
+
+        const fullName = user.firstName + ' ' + user.lastName
+        const emailContent = {
+            subject: 'Password Reset',
+            email,
+            name: fullName,
+            htmlContent: signUpTemplate(fullName, otp, otpExpiresAt.toLocaleString())
+        }
+
+        user.otp = otp;
+        user.otpExpiresAt = otpExpiresAt
 
         await sendEmail(emailContent)
         await user.save()
@@ -373,6 +417,39 @@ exports.deleteUser = async (req, res) => {
             message: 'User deleted successfully'
         });
 
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
+}
+
+exports.changePassword = async(req, res) => {
+    try {
+        const {id} = req.user;
+        const {oldPsssword, newPassword, confirmPassword} = req.body
+        const user = await userModel.findById(id)
+
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                message: 'Password Does not Match'
+            })
+        }
+
+        const verifyPassword = await bcrypt.compare(oldPassword, user.password) 
+        if (!verifyPassword) {
+            return res.status(400).json({
+                message: 'Incorrect Password'
+            })
+        }
+
+        const saltedRounds = await bcrypt.genSalt(10)
+        const hashedPassword = await bcrypt.hash(newPassword, saltedRounds)
+        user.password = hashedPassword
+
+        res.status(200).json({
+            message: 'Password Successfully Changed'
+        })
     } catch (error) {
         return res.status(500).json({
             message: error.message
